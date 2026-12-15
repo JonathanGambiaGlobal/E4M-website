@@ -163,12 +163,7 @@ const loadProperties = async () => {
     const payload = await requestJson("/api/properties");
     properties = payload.properties || [];
   } catch {
-    try {
-      const payload = await requestJson("assets/properties.json");
-      properties = Array.isArray(payload) ? payload : payload.properties || [];
-    } catch {
-      properties = getFallbackProperties();
-    }
+    properties = location.protocol === "file:" ? getFallbackProperties() : [];
   }
 };
 

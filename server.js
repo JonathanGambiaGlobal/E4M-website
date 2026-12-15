@@ -6,7 +6,6 @@ const PORT = Number(process.env.PORT || 4174);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Estate4Mission2026";
 const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "assets");
-const DATA_FILE = path.join(DATA_DIR, "plot-sales.json");
 const PROPERTIES_FILE = path.join(DATA_DIR, "properties.json");
 const LEADS_FILE = path.join(DATA_DIR, "leads.json");
 const DEFAULT_PROPERTIES_FILE = path.join(ROOT, "assets", "properties.json");
@@ -38,12 +37,6 @@ const getCacheControl = (extension) => {
   }
 
   return "no-store";
-};
-
-const defaultSales = {
-  "pacholing-3": 0,
-  "pacholing-2": 0,
-  kunkajang: 0,
 };
 
 const defaultProperties = [
@@ -336,69 +329,57 @@ const sanitizeProperties = (properties) => {
   });
 };
 
-const ensurePropertiesFile = async () => {
-  await fs.mkdir(path.dirname(PROPERTIES_FILE), { recursive: true });
-
+const writeJson = async (file, value) => {
+  const temp = file + "." + require("crypto").randomUUID() + ".tmp";
   try {
-    await fs.access(PROPERTIES_FILE);
-  } catch {
-    try {
-      await fs.copyFile(DEFAULT_PROPERTIES_FILE, PROPERTIES_FILE);
-    } catch {
-      await fs.writeFile(PROPERTIES_FILE, `${JSON.stringify(defaultProperties, null, 2)}\n`);
-    }
+    await fs.writeFile(temp, JSON.stringify(value, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+    await fs.rename(temp, file);
+  } finally {
+    await fs.rm(temp, { force: true });
   }
 };
 
-const readProperties = async () => {
-  await ensurePropertiesFile();
-  const raw = await fs.readFile(PROPERTIES_FILE, "utf8");
-  return sanitizeProperties(JSON.parse(raw));
+const readArray = async (file) => {
+  const data = JSON.parse(await fs.readFile(file, "utf8"));
+  if (!Array.isArray(data)) throw new Error("Invalid data in " + path.basename(file));
+  return data;
 };
 
+const readProperties = async () => sanitizeProperties(await readArray(PROPERTIES_FILE));
+const readLeads = () => readArray(LEADS_FILE);
 const writeProperties = async (properties) => {
-  await ensurePropertiesFile();
+  if (!Array.isArray(properties)) throw new Error("Missing property list");
   const sanitized = sanitizeProperties(properties);
-  const propertiesJson = `${JSON.stringify(sanitized, null, 2)}\n`;
-  await fs.writeFile(PROPERTIES_FILE, propertiesJson);
+  await writeJson(PROPERTIES_FILE, sanitized);
   return sanitized;
 };
+const writeLeads = (leads) => writeJson(LEADS_FILE, leads);
 
-const ensureLeadsFile = async () => {
-  await fs.mkdir(path.dirname(LEADS_FILE), { recursive: true });
-  try {
-    await fs.access(LEADS_FILE);
-  } catch {
-    await fs.writeFile(LEADS_FILE, "[]\n");
+const initializeStorage = async () => {
+  if (process.env.RENDER === "true") {
+    const mounts = (await fs.readFile("/proc/self/mountinfo", "utf8")).split("\n");
+    if (DATA_DIR !== "/var/data" || !mounts.some(line => line.split(" ")[4] === DATA_DIR)) {
+      throw new Error("Persistent disk missing. Check DATA_DIR and the Render mount at /var/data.");
+    }
   }
-};
-
-const readLeads = async () => {
-  await ensureLeadsFile();
-  const raw = await fs.readFile(LEADS_FILE, "utf8");
-  const leads = JSON.parse(raw);
-  return Array.isArray(leads) ? leads : [];
-};
-
-const writeLeads = async (leads) => {
-  await ensureLeadsFile();
-  await fs.writeFile(LEADS_FILE, `${JSON.stringify(leads, null, 2)}\n`);
-  return leads;
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  const marker = path.join(DATA_DIR, ".initialized");
+  const files = await fs.readdir(DATA_DIR);
+  if (!files.includes(".initialized")) {
+    if (!files.includes("properties.json")) {
+      if (files.includes("leads.json")) throw new Error("Missing existing properties.json");
+      await writeJson(PROPERTIES_FILE, await readArray(DEFAULT_PROPERTIES_FILE));
+    }
+    if (!files.includes("leads.json")) await writeJson(LEADS_FILE, []);
+    await Promise.all([readProperties(), readLeads()]);
+    if (DATA_DIR !== path.join(ROOT, "assets")) await fs.writeFile(marker, "1\n", { flag: "wx" });
+  }
+  await Promise.all([readProperties(), readLeads()]);
 };
 
 const cleanLeadText = (value, max = 500) => String(value || "").trim().slice(0, max);
 
 const leadAction = (value) => ["whatsapp", "buy", "availability"].includes(value) ? value : "whatsapp";
-
-const ensureDataFile = async () => {
-  await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-
-  try {
-    await fs.access(DATA_FILE);
-  } catch {
-    await fs.writeFile(DATA_FILE, JSON.stringify(defaultSales, null, 2));
-  }
-};
 
 const readSales = async () => {
   const properties = await readProperties();
@@ -528,7 +509,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const properties = await writeProperties(body.properties || []);
+      const properties = await writeProperties(body.properties);
       sendJson(res, 200, { ok: true, properties });
       return;
     }
@@ -582,6 +563,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+initializeStorage().then(() => server.listen(PORT, () => {
   console.log(`Estate4Mission server running at http://localhost:${PORT}`);
+})).catch(error => {
+  console.error("Storage initialization failed:", error.message);
+  process.exitCode = 1;
 });

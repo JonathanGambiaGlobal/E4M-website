@@ -457,7 +457,7 @@ const updateAvailability = () => {
 };
 
 const loadPlot = async () => {
-  const fallbackPlots = getFallbackProperties();
+  const fallbackPlots = location.protocol === "file:" ? getFallbackProperties() : [];
   const fallbackPlot = fallbackPlots.find((item) => item.id === plotId);
 
   if (fallbackPlot) {
