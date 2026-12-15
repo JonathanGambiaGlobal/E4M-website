@@ -389,7 +389,7 @@ const renderPropertyCards = () => {
             ${renderPlotMiniMap({ ...property, soldPlots })}
             <div class="card-actions">
               <a href="plot.html?id=${encodeURIComponent(property.id)}" class="btn btn-small btn-primary">View Details</a>
-              <a href="https://wa.me/2207735574?text=${encodeURIComponent(`Hello Estate4Mission, I would like to buy or reserve a plot in ${property.title}.`)}" class="btn btn-small btn-gold" target="_blank" rel="noopener noreferrer">Buy It Now</a>
+              <a href="https://wa.me/31642079697?text=${encodeURIComponent(`Hello Estate4Mission, I would like to buy or reserve a plot in ${property.title}.`)}" class="btn btn-small btn-gold" target="_blank" rel="noopener noreferrer">Buy It Now</a>
               <button
                 class="btn btn-small btn-outline advert-trigger"
                 type="button"

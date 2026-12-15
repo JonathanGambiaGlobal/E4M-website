@@ -658,7 +658,8 @@ h3 {
 }
 
 .team-grid {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: minmax(0, 390px);
+  justify-content: center;
 }
 
 .team-card {
@@ -729,14 +730,6 @@ h3 {
 .team-photo-frame img.team-photo-gerwin {
   padding: 18px 28px 0;
   transform: translateY(0);
-}
-
-.team-photo-frame img.team-photo-sanna {
-  transform: translateY(4px);
-}
-
-.team-photo-frame img.team-photo-joop {
-  transform: translateY(2px);
 }
 
 .team-body {
@@ -2676,10 +2669,6 @@ h3 {
   .info-card,
   .info-card.wide {
     grid-column: span 1;
-  }
-
-  .team-grid {
-    grid-template-columns: repeat(2, 1fr);
   }
 
   .cta {

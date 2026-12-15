@@ -248,7 +248,7 @@ const renderMissingPlot = () => {
   }
 
   document.querySelectorAll("[data-whatsapp-link]").forEach((link) => {
-    link.href = "https://wa.me/2207735574";
+    link.href = "https://wa.me/31642079697";
   });
 };
 
@@ -424,7 +424,7 @@ const createWhatsAppUrl = (data) => {
     data.email ? `Email: ${data.email}.` : "",
     data.message ? `Message: ${data.message}` : "",
   ].filter(Boolean).join(" ");
-  return `https://wa.me/2207735574?text=${encodeURIComponent(details)}`;
+  return `https://wa.me/31642079697?text=${encodeURIComponent(details)}`;
 };
 
 leadForm?.addEventListener("submit", async (event) => {
