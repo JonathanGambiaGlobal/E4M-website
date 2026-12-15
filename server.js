@@ -62,6 +62,7 @@ const defaultProperties = [
     advertButtonLabel: "View Plan",
     totalPlots: 28,
     soldPlots: 0,
+    polygonCoordinates: [[13.287398482278613,-16.736866204867297],[13.288282727116357,-16.73709398175614],[13.288083846149723,-16.738421472539233],[13.287199350898115,-16.738230603393752]],
     meta: ["400-621 m2", "Road access", "Multiple plot sizes"],
     details: [
       ["Location", "North East of Sanyang"],
@@ -91,6 +92,7 @@ const defaultProperties = [
     advertButtonLabel: "View Advert",
     totalPlots: 18,
     soldPlots: 0,
+    polygonCoordinates: [[13.291938057144991,-16.736557052527335],[13.291764659293767,-16.73547606495118],[13.29110423092014,-16.735563654225167],[13.29126865342775,-16.736635346310226]],
     meta: ["22 x 21.3 m", "468.6 m2", "Residential use"],
     details: [
       ["Location", "Between Sanyang and Jabanjelly"],
@@ -121,6 +123,7 @@ const defaultProperties = [
     advertButtonLabel: "View Advert",
     totalPlots: 50,
     soldPlots: 0,
+    polygonCoordinates: [[13.305036588803265,-16.757397379331437],[13.305108292217254,-16.75879148596195],[13.303535003758828,-16.758872424627945],[13.303462916768487,-16.75753369839894]],
     meta: ["400-496 m2", "8 m roads", "Title verified"],
     details: [
       ["Location", "Kunkajang"],

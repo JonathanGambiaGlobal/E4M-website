@@ -31,7 +31,7 @@ window.ESTATE4MISSION_FALLBACK_PROPERTIES = [
     mapEmbedUrl: "",
     mapLinkUrl: "",
     mapNote: "",
-    polygonCoordinates: [],
+    polygonCoordinates: [[13.287398482278613,-16.736866204867297],[13.288282727116357,-16.73709398175614],[13.288083846149723,-16.738421472539233],[13.287199350898115,-16.738230603393752]],
   },
   {
     id: "pacholing-2",
@@ -66,7 +66,7 @@ window.ESTATE4MISSION_FALLBACK_PROPERTIES = [
     mapEmbedUrl: "",
     mapLinkUrl: "",
     mapNote: "",
-    polygonCoordinates: [],
+    polygonCoordinates: [[13.291938057144991,-16.736557052527335],[13.291764659293767,-16.73547606495118],[13.29110423092014,-16.735563654225167],[13.29126865342775,-16.736635346310226]],
   },
   {
     id: "kunkajang",
@@ -101,6 +101,6 @@ window.ESTATE4MISSION_FALLBACK_PROPERTIES = [
     mapEmbedUrl: "",
     mapLinkUrl: "",
     mapNote: "",
-    polygonCoordinates: [],
+    polygonCoordinates: [[13.305036588803265,-16.757397379331437],[13.305108292217254,-16.75879148596195],[13.303535003758828,-16.758872424627945],[13.303462916768487,-16.75753369839894]],
   },
 ];
