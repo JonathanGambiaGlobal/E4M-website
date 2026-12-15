@@ -727,11 +727,8 @@ h3 {
   filter: none;
 }
 
-.team-photo-francis {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+.team-photo-frame img.team-photo-francis {
+  padding: 0;
 }
 
 .team-photo-frame img.team-photo-gerwin {
