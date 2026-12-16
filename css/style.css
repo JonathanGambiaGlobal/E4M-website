@@ -1182,8 +1182,9 @@ h3 {
   font-weight: 800;
 }
 
-.badge.available {
-  background: #1f8f5b;
+.badge.available,
+[data-plot-spotlight-status].available {
+  display: none;
 }
 
 .badge.reserved {
