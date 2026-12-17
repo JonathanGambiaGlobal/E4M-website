@@ -315,7 +315,7 @@ const renderPlot = () => {
 
   const map = document.querySelector("[data-detail-plot-map]");
   if (map) {
-    map.innerHTML = renderPlotMiniMap();
+    map.innerHTML = plot.availabilityPending ? "" : renderPlotMiniMap();
   }
 
   updateAvailability();
@@ -441,6 +441,11 @@ leadForm?.addEventListener("submit", async (event) => {
 });
 
 const updateAvailability = () => {
+  if (plot.availabilityPending) {
+    setText("[data-availability-heading]", "Contact us for current availability.");
+    document.querySelector("[data-availability]").hidden = true;
+    return;
+  }
   const soldPlotNumbers = parseSoldPlotNumbers(plot.soldPlotNumbers, plot.totalPlots);
   const soldPlots = soldPlotNumbers.length || clampNumber(plot.soldPlots || 0, 0, plot.totalPlots);
   const availablePlots = plot.totalPlots - soldPlots;

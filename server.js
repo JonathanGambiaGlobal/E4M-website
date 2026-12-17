@@ -49,8 +49,8 @@ const defaultProperties = [
     kicker: "New plot release",
     title: "Pacholing 3 Residential Plots",
     location: "North East of Sanyang, close to Tulip Gardens",
-    price: "From D380,000 GMD",
-    image: "images/properties/pacholing-3-plot-plan.jpg",
+    price: "From D500,000 GMD",
+    image: "images/properties/pacholing-3-e4m.png",
     imageAlt: "Pacholing plots for sale plan",
     advertButtonLabel: "View Plan",
     totalPlots: 28,
@@ -61,7 +61,7 @@ const defaultProperties = [
       ["Location", "North East of Sanyang"],
       ["Nearby", "Close to Tulip Gardens"],
       ["Plot sizes", "400 m2, 460 m2, 540 m2 and 621 m2"],
-      ["Pricing", "D380,000, D440,000, D510,000 and D590,000 GMD"],
+      ["Pricing", "D500,000, D540,000, D590,000 and D650,000 GMD"],
       ["Access", "Internal road network"],
     ],
     investmentTitle: "A flexible land release near Sanyang's growth corridor.",
@@ -80,7 +80,7 @@ const defaultProperties = [
     title: "Pacholing 2 Residential Plots",
     location: "Between Sanyang and Jabanjelly, near TAF Tulip Gardens",
     price: "D440,000 GMD",
-    image: "images/properties/pacholing-2-plots-sale.jpg",
+    image: "images/properties/pacholing-2-e4m.png",
     imageAlt: "Pacholing 2 plots for sale advert",
     advertButtonLabel: "View Advert",
     totalPlots: 18,
@@ -110,8 +110,8 @@ const defaultProperties = [
     kicker: "Strategic location",
     title: "Kunkajang Residential Plots",
     location: "Kunkajang, peaceful and accessible community",
-    price: "From D275,000 GMD",
-    image: "images/properties/kunkajang-plots-sale.jpg",
+    price: "From D395,000 GMD",
+    image: "images/properties/kunkajang-e4m.png",
     imageAlt: "Kunkajang plots for sale advert",
     advertButtonLabel: "View Advert",
     totalPlots: 50,
@@ -122,7 +122,7 @@ const defaultProperties = [
       ["Location", "Kunkajang"],
       ["Plot types", "20 x 20 m, 16 x 31 m and 15 x 31 m"],
       ["Areas", "400 m2, 496 m2 and 465 m2"],
-      ["Pricing", "D275,000, D340,000 and D320,000 GMD"],
+      ["Pricing", "D395,000, D445,000 and D495,000 GMD"],
       ["Roads", "8 meter internal road network"],
       ["Title", "Verified"],
     ],
@@ -294,7 +294,7 @@ const sanitizeProperties = (properties) => {
     const soldPlotNumbers = toPlotNumbers(property.soldPlotNumbers, totalPlots);
     const soldPlots = soldPlotNumbers.length || Math.min(toInteger(property.soldPlots, 0), totalPlots);
     const status = ["available", "reserved", "sold"].includes(property.status) ? property.status : "available";
-    const image = isSafeImage(property.image) ? property.image : "images/properties/pacholing-3-plot-plan.jpg";
+    const image = isSafeImage(property.image) ? property.image : "images/properties/pacholing-3-e4m.png";
 
     return {
       id,
@@ -312,6 +312,7 @@ const sanitizeProperties = (properties) => {
       totalPlots,
       soldPlots,
       soldPlotNumbers,
+      availabilityPending: property.availabilityPending === true && !soldPlots,
       meta: toList(property.meta, ["Residential plots"]),
       details: toPairs(property.details, [["Location", toText(property.location, "The Gambia")]]),
       investmentTitle: toText(property.investmentTitle, `${title} investment opportunity.`),
@@ -375,6 +376,14 @@ const initializeStorage = async () => {
     if (DATA_DIR !== path.join(ROOT, "assets")) await fs.writeFile(marker, "1\n", { flag: "wx" });
   }
   await Promise.all([readProperties(), readLeads()]);
+  // One-time recovery for the empty production catalogue. Never replace existing listings.
+  if (DATA_DIR !== path.join(ROOT, "assets") && !files.includes(".ads-restored-20261217")) {
+    if ((await readArray(PROPERTIES_FILE)).length === 0) {
+      await fs.copyFile(PROPERTIES_FILE, PROPERTIES_FILE + ".before-20261217", fs.constants.COPYFILE_EXCL);
+      await writeProperties(await readArray(DEFAULT_PROPERTIES_FILE));
+    }
+    await fs.writeFile(path.join(DATA_DIR, ".ads-restored-20261217"), "1", { flag: "wx" });
+  }
 };
 
 const cleanLeadText = (value, max = 500) => String(value || "").trim().slice(0, max);
@@ -509,6 +518,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      if (!Array.isArray(body.properties) || !body.properties.length) {
+        sendJson(res, 400, { ok: false, message: "Cannot save an empty catalogue." });
+        return;
+      }
       const properties = await writeProperties(body.properties);
       sendJson(res, 200, { ok: true, properties });
       return;

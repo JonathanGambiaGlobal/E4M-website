@@ -265,6 +265,7 @@ const renderPlotMiniMap = (property) => {
 
 const updateAvailabilityDisplays = () => {
   getPlotCards().forEach((card) => {
+    if (!card.querySelector("[data-availability-label]")) return;
     const totalPlots = Number(card.dataset.totalPlots);
     const soldPlots = clampNumber(card.dataset.soldPlots ?? 0, 0, totalPlots);
     const availablePlots = totalPlots - soldPlots;
@@ -371,7 +372,7 @@ const renderPropertyCards = () => {
             <p class="location">${escapeHtml(property.location)}</p>
             <div class="property-meta">${meta}</div>
             <strong class="price">${escapeHtml(property.price)}</strong>
-            <div class="availability" data-availability>
+            ${property.availabilityPending ? '<p class="availability">Contact us for current availability.</p>' : `<div class="availability" data-availability>
               <div class="availability-top">
                 <span>Availability</span>
                 <strong data-availability-label>${soldPlots} of ${Number(property.totalPlots) || 0} plots sold</strong>
@@ -381,7 +382,7 @@ const renderPropertyCards = () => {
               </div>
               <p data-availability-remaining></p>
             </div>
-            ${renderPlotMiniMap({ ...property, soldPlots })}
+            ${renderPlotMiniMap({ ...property, soldPlots })}`}
             <div class="card-actions">
               <a href="plot.html?id=${encodeURIComponent(property.id)}" class="btn btn-small btn-primary">View Details</a>
               <a href="https://wa.me/31642079697?text=${encodeURIComponent(`Hello Estate4Mission, I would like to buy or reserve a plot in ${property.title}.`)}" class="btn btn-small btn-gold" target="_blank" rel="noopener noreferrer">Buy It Now</a>
@@ -750,7 +751,7 @@ const renderAdminRows = () => {
         </label>
         <label>
           Sold plots
-          <input type="number" name="soldPlots" value="${Number(property.soldPlots) || 0}" min="0" />
+          <input type="number" name="soldPlots" placeholder="Unconfirmed" value="${property.availabilityPending ? "" : Number(property.soldPlots) || 0}" min="0" />
         </label>
       </div>
       <label class="admin-full-field">
@@ -955,6 +956,7 @@ const collectAdminProperties = async () => {
         advertButtonLabel: properties[index]?.advertButtonLabel || "View Advert",
         totalPlots,
         soldPlots,
+        availabilityPending: getField("soldPlots").value === "" && !soldPlotNumbers.length,
         soldPlotNumbers,
         meta: textareaToList(getField("meta").value),
         details: textareaToPairs(getField("details").value),
@@ -1124,6 +1126,10 @@ adminEditor.addEventListener("submit", async (event) => {
 
   try {
     const propertyData = await collectAdminProperties();
+    if (!propertyData.length) {
+      adminEditorMessage.textContent = "An empty list cannot be saved. Reload to restore your listings.";
+      return;
+    }
     await saveProperties(propertyData);
     renderPropertyCards();
     renderAdminRows();

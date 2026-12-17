@@ -8,12 +8,13 @@
     "kicker": "New plot release",
     "title": "Pacholing 3 Residential Plots",
     "location": "North East of Sanyang, close to Tulip Gardens",
-    "price": "From D380,000 GMD",
-    "image": "images/properties/pacholing-3-plot-plan.jpg",
+    "price": "From D500,000 GMD",
+    "image": "images/properties/pacholing-3-e4m.png",
     "imageAlt": "Pacholing 3 Residential Plots advert",
     "advertButtonLabel": "View Plan",
     "totalPlots": 28,
     "soldPlots": 0,
+    "availabilityPending": true,
     "soldPlotNumbers": [],
     "meta": [
       "400-621 m2",
@@ -35,7 +36,7 @@
       ],
       [
         "Pricing",
-        "D380,000, D440,000, D510,000 and D590,000 GMD"
+        "D500,000, D540,000, D590,000 and D650,000 GMD"
       ],
       [
         "Access",
@@ -83,11 +84,12 @@
     "title": "Pacholing 2 Residential Plots",
     "location": "Between Sanyang and Jabanjelly, near TAF Tulip Gardens",
     "price": "D440,000 GMD",
-    "image": "images/properties/pacholing-2-plots-sale.jpg",
+    "image": "images/properties/pacholing-2-e4m.png",
     "imageAlt": "Pacholing 2 Residential Plots advert",
     "advertButtonLabel": "View Advert",
     "totalPlots": 18,
     "soldPlots": 0,
+    "availabilityPending": true,
     "soldPlotNumbers": [],
     "meta": [
       "22 x 21.3 m",
@@ -160,12 +162,13 @@
     "kicker": "Strategic location",
     "title": "Kunkajang Residential Plots",
     "location": "Kunkajang, peaceful and accessible community",
-    "price": "From D275,000 GMD",
-    "image": "images/properties/kunkajang-plots-sale.jpg",
+    "price": "From D395,000 GMD",
+    "image": "images/properties/kunkajang-e4m.png",
     "imageAlt": "Kunkajang Residential Plots advert",
     "advertButtonLabel": "View Advert",
     "totalPlots": 50,
     "soldPlots": 0,
+    "availabilityPending": true,
     "soldPlotNumbers": [],
     "meta": [
       "400-496 m2",
@@ -187,7 +190,7 @@
       ],
       [
         "Pricing",
-        "D275,000, D340,000 and D320,000 GMD"
+        "D395,000, D445,000 and D495,000 GMD"
       ],
       [
         "Roads",
