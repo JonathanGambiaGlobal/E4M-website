@@ -36,6 +36,10 @@ const plotSpotlightPrice = document.querySelector("[data-plot-spotlight-price]")
 const STORAGE_KEY = "estate4mission-admin-password";
 const IMPRESSION_REFRESH_MS = 5200;
 let properties = [];
+let adminProperties = [];
+let adminRevision = "";
+let adminBusy = false;
+const removedIds = new Set();
 let activeFilter = "all";
 
 const getFallbackProperties = () =>
@@ -152,7 +156,7 @@ const requestJson = async (url, options = {}) => {
   const payload = await response.json();
 
   if (!response.ok) {
-    throw new Error(payload.message || "Request failed");
+    throw Object.assign(new Error(payload.message || "Request failed"), { status: response.status });
   }
 
   return payload;
@@ -171,10 +175,13 @@ const saveProperties = async (propertyData) => {
   const password = sessionStorage.getItem(STORAGE_KEY);
   const payload = await requestJson("/api/admin/properties", {
     method: "POST",
-    body: JSON.stringify({ password, properties: propertyData }),
+    body: JSON.stringify({ password, properties: propertyData, revision: adminRevision, removedIds: [...removedIds] }),
   });
 
-  properties = payload.properties || [];
+  adminProperties = payload.properties;
+  adminRevision = payload.revision;
+  removedIds.clear();
+  properties = adminProperties.filter(property => property.active);
 };
 
 const getPlotCards = () => [...document.querySelectorAll(".plot-card[data-property-id]")];
@@ -497,7 +504,7 @@ const initialiseProperties = async () => {
 };
 
 const createNewProperty = () => {
-  const nextNumber = properties.length + 1;
+  const nextNumber = adminProperties.length + 1;
 
   return {
     id: `new-plot-${Date.now()}`,
@@ -543,13 +550,15 @@ const isValidLatLng = ([lat, lng]) =>
   Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
 const normaliseCoordinate = (value, decimals = 8) => {
+  if (value === "" || value == null) return "";
   const number = Number(value);
-  return Number.isFinite(number) ? Number(number.toFixed(decimals)) : "";
+  return Number.isFinite(number) ? number : "";
 };
 
 const getDefaultUtmZone = (lng = -16) => Math.min(Math.max(Math.floor((Number(lng) + 180) / 6) + 1, 1), 60);
 
 const utmToLatLng = ({ easting, northing, zone, hemisphere = "N" }) => {
+  if (easting === "" || northing === "") return null;
   const a = 6378137;
   const e = 0.08181919084262149;
   const e1sq = 0.006739496742276434;
@@ -648,8 +657,8 @@ const renderCoordinateRows = (coordinates = [], minimumRows = 3) => {
 const collectCoordinateRows = (row) =>
   [...row.querySelectorAll("[data-coordinate-row]")]
     .map((coordinateRow) => {
-      const lat = Number(coordinateRow.querySelector('[name="polygonLat"]').value);
-      const lng = Number(coordinateRow.querySelector('[name="polygonLng"]').value);
+      const lat = coordinateRow.querySelector('[name="polygonLat"]').valueAsNumber;
+      const lng = coordinateRow.querySelector('[name="polygonLng"]').valueAsNumber;
 
       if (isValidLatLng([lat, lng])) {
         return [normaliseCoordinate(lat), normaliseCoordinate(lng)];
@@ -677,7 +686,7 @@ const readFileAsDataUrl = (file) =>
 const renderAdminRows = () => {
   adminRows.innerHTML = "";
 
-  properties.forEach((property, index) => {
+  adminProperties.forEach((property, index) => {
     const totalPlots = Number(property.totalPlots) || 0;
     const soldPlotNumbers = parseSoldPlotNumbers(property.soldPlotNumbers, totalPlots);
     const soldSet = new Set(soldPlotNumbers);
@@ -922,8 +931,15 @@ const renderAdminRows = () => {
     button.addEventListener("click", () => {
       const row = button.closest(".admin-property-row");
       const index = Number(row.dataset.index);
-      properties.splice(index, 1);
-      renderAdminRows();
+      if (adminRows.children.length <= 1) {
+        adminEditorMessage.textContent = "Keep at least one listing.";
+        return;
+      }
+      const item = adminProperties[index];
+      if (!window.confirm("Remove " + item.title + " when you save changes?")) return;
+      removedIds.add(item.id);
+      row.remove();
+      adminEditorMessage.textContent = "Removal pending. Save to confirm or close to cancel.";
     });
   });
 };
@@ -932,7 +948,8 @@ const collectAdminProperties = async () => {
   const rows = [...adminRows.querySelectorAll(".admin-property-row")];
 
   return Promise.all(
-    rows.map(async (row, index) => {
+    rows.map(async (row) => {
+      const index = Number(row.dataset.index);
       const getField = (name) => row.querySelector(`[name="${name}"]`);
       const totalPlots = clampNumber(getField("totalPlots").value, 0, 9999);
       const soldPlotNumbers = parseSoldPlotNumbers(getField("soldPlotNumbers").value, totalPlots);
@@ -942,7 +959,7 @@ const collectAdminProperties = async () => {
       const image = imageFile ? await readFileAsDataUrl(imageFile) : getField("image").value;
 
       return {
-        id: properties[index]?.id || title,
+        id: adminProperties[index]?.id || title,
         active: getField("active").value === "true",
         order: clampNumber(getField("order").value, 1, 9999),
         status: getField("status").value,
@@ -952,8 +969,8 @@ const collectAdminProperties = async () => {
         location: getField("location").value.trim(),
         price: getField("price").value.trim(),
         image,
-        imageAlt: `${title} advert`,
-        advertButtonLabel: properties[index]?.advertButtonLabel || "View Advert",
+        imageAlt: title === adminProperties[index]?.title ? adminProperties[index].imageAlt : `${title} advert`,
+        advertButtonLabel: adminProperties[index]?.advertButtonLabel || "View Advert",
         totalPlots,
         soldPlots,
         availabilityPending: getField("soldPlots").value === "" && !soldPlotNumbers.length,
@@ -1008,22 +1025,51 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-const openAdminModal = () => {
-  adminModal.classList.add("open");
-  adminModal.setAttribute("aria-hidden", "false");
-  adminLoginMessage.textContent = "";
-  adminEditorMessage.textContent = "";
-
-  if (sessionStorage.getItem(STORAGE_KEY)) {
+const loadAdminCatalogue = async (password) => {
+  if (adminBusy) return;
+  adminBusy = true;
+  const submit = adminLogin.querySelector("button");
+  submit.disabled = true;
+  adminLoginMessage.textContent = "Loading listings…";
+  try {
+    const payload = await requestJson("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+    if (!Array.isArray(payload.properties) || !payload.revision) throw new Error("Missing catalogue");
+    sessionStorage.setItem(STORAGE_KEY, password);
+    adminRevision = payload.revision;
+    adminProperties = payload.properties;
+    removedIds.clear();
+    renderAdminRows();
+    adminLogin.reset();
     adminLogin.hidden = true;
     adminEditor.hidden = false;
-    renderAdminRows();
+    adminLoginMessage.textContent = "";
     loadAdminLeads();
-  } else {
+  } catch (error) {
+    if (error.status === 401) sessionStorage.removeItem(STORAGE_KEY);
+    adminLoginMessage.textContent = error.status === 401 ? "Incorrect password. Please try again." : "Could not load listings. Please try again.";
     adminLogin.hidden = false;
     adminEditor.hidden = true;
-    adminLogin.querySelector("input").focus();
+  } finally {
+    adminBusy = false;
+    submit.disabled = false;
   }
+};
+
+const openAdminModal = () => {
+  if (adminBusy) return;
+  adminModal.classList.add("open");
+  adminModal.setAttribute("aria-hidden", "false");
+  adminModal.querySelector(".admin-panel").scrollTop = 0;
+  adminLoginMessage.textContent = "";
+  adminEditorMessage.textContent = "";
+  adminLogin.hidden = false;
+  adminEditor.hidden = true;
+  const password = sessionStorage.getItem(STORAGE_KEY);
+  if (password) loadAdminCatalogue(password);
+  else adminLogin.querySelector("input").focus();
 };
 
 const leadStatusLabels = {
@@ -1098,55 +1144,41 @@ if (window.location.hash === "#admin") {
 
 adminLogin.addEventListener("submit", (event) => {
   event.preventDefault();
-  const password = new FormData(adminLogin).get("password");
-
-  adminLoginMessage.textContent = "";
-
-  requestJson("/api/admin/login", {
-    method: "POST",
-    body: JSON.stringify({ password }),
-  })
-    .then(() => {
-      sessionStorage.setItem(STORAGE_KEY, password);
-      adminLogin.reset();
-      adminLogin.hidden = true;
-      adminEditor.hidden = false;
-      renderAdminRows();
-      loadAdminLeads();
-    })
-    .catch(() => {
-      adminLoginMessage.textContent = "Incorrect password.";
-    });
+  loadAdminCatalogue(new FormData(adminLogin).get("password"));
 });
 
-adminEditor.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  adminEditorMessage.textContent = "Saving...";
-
+const editCatalogue = async (adding) => {
+  if (adminBusy || !adminRevision) return;
+  adminBusy = true;
+  adminEditor.inert = true;
+  adminEditorMessage.textContent = adding ? "Adding listing…" : "Saving…";
   try {
     const propertyData = await collectAdminProperties();
-    if (!propertyData.length) {
-      adminEditorMessage.textContent = "An empty list cannot be saved. Reload to restore your listings.";
+    if (adding) {
+      const newProperty = createNewProperty();
+      adminProperties = [...propertyData, newProperty];
+      renderAdminRows();
+      adminRows.lastElementChild.querySelector('[name="title"]').focus();
+      adminEditorMessage.textContent = "New plot added. Fill in the details and save changes.";
       return;
     }
     await saveProperties(propertyData);
     renderPropertyCards();
     renderAdminRows();
     adminEditorMessage.textContent = "Plots saved for all visitors.";
-  } catch {
-    adminEditorMessage.textContent = "Could not save. Please check the fields or log in again.";
-    sessionStorage.removeItem(STORAGE_KEY);
-    adminLogin.hidden = false;
-    adminEditor.hidden = true;
+  } catch (error) {
+    adminEditorMessage.textContent = error.status ? error.message : "Could not save. Your edits are still here. Please retry.";
+  } finally {
+    adminEditor.inert = false;
+    adminBusy = false;
   }
-});
+};
 
-adminAdd.addEventListener("click", () => {
-  properties.push(createNewProperty());
-  renderAdminRows();
-  adminEditorMessage.textContent = "New plot added. Fill in the details and save changes.";
+adminEditor.addEventListener("submit", (event) => {
+  event.preventDefault();
+  editCatalogue(false);
 });
+adminAdd.addEventListener("click", () => editCatalogue(true));
 
 const revealObserver = new IntersectionObserver(
   (entries) => {

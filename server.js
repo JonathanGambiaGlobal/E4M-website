@@ -145,16 +145,21 @@ const sendJson = (res, status, payload) => {
 const readBody = (req) =>
   new Promise((resolve, reject) => {
     let body = "";
+    let tooLarge = false;
+    req.setEncoding("utf8");
 
     req.on("data", (chunk) => {
+      if (tooLarge) return;
       body += chunk;
       if (body.length > 12_000_000) {
-        req.destroy();
-        reject(new Error("Request body too large"));
+        tooLarge = true;
+        body = "";
+        reject(Object.assign(new Error("Images too large. Choose smaller files and retry."), { status: 413 }));
       }
     });
 
     req.on("end", () => {
+      if (tooLarge) return;
       try {
         resolve(body ? JSON.parse(body) : {});
       } catch {
@@ -351,9 +356,49 @@ const readLeads = () => readArray(LEADS_FILE);
 const writeProperties = async (properties) => {
   if (!Array.isArray(properties)) throw new Error("Missing property list");
   const sanitized = sanitizeProperties(properties);
+  if (!sanitized.length) throw new Error("Cannot save an empty catalogue.");
+  const current = await readArray(PROPERTIES_FILE);
+  if (current.length) {
+    // Keep five previous versions outside the public file tree, including uploaded images.
+    const folder = path.join(DATA_DIR, ".catalogue-history");
+    await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+    const versions = (await fs.readdir(folder)).filter(name => /^\d+-[a-f0-9-]+\.json$/.test(name)).sort();
+    await writeJson(path.join(folder, Date.now() + "-" + require("crypto").randomUUID() + ".json"), current);
+    for (const old of versions.slice(0, -4)) await fs.unlink(path.join(folder, old));
+  }
   await writeJson(PROPERTIES_FILE, sanitized);
   return sanitized;
 };
+const revisionOf = items => require("crypto").createHash("sha256").update(JSON.stringify(items)).digest("hex");
+let catalogueQueue = Promise.resolve();
+const withCatalogueLock = (fn) => {
+  const operation = catalogueQueue.then(fn);
+  catalogueQueue = operation.catch(() => {});
+  return operation;
+};
+
+const saveCatalogue = async (body, res) => {
+  const current = await readProperties();
+  const fail = (message) => sendJson(res, 409, { ok: false, message });
+  if (body.revision !== revisionOf(current)) {
+    return fail("Listings changed or this tab is outdated. Reopen Admin to load the latest version before saving.");
+  }
+  const next = body.properties;
+  if (!Array.isArray(next) || !next.length || !next.some(item => item?.active === true)) {
+    return fail("Keep at least one listing published. Nothing was saved.");
+  }
+  if (next.some(item => !item?.id || typeof item.active !== "boolean" || !item.title?.trim() || !isSafeImage(item.image))) {
+    return fail("A listing is incomplete. Check the title, image and publication status.");
+  }
+  const ids = new Set(next.map(item => item.id));
+  const removed = new Set(Array.isArray(body.removedIds) ? body.removedIds : []);
+  if (ids.size !== next.length || current.some(item => !ids.has(item.id) && !removed.has(item.id))) {
+    return fail("Some listings are missing. No adverts were removed. Reopen Admin and retry.");
+  }
+  const properties = await writeProperties(next);
+  sendJson(res, 200, { ok: true, properties, revision: revisionOf(properties) });
+};
+
 const writeLeads = (leads) => writeJson(LEADS_FILE, leads);
 
 const initializeStorage = async () => {
@@ -416,7 +461,8 @@ const serveStatic = async (req, res) => {
   const requestedPath = decodeURIComponent(url.pathname);
   const filePath = path.normalize(path.join(ROOT, requestedPath === "/" ? "index.html" : requestedPath));
 
-  if (!filePath.startsWith(ROOT)) {
+  const relative = path.relative(ROOT, filePath);
+  if (!/^(?:index\.html|plot\.html|(?:css|js|images)\/[^.].*)$/.test(relative)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
@@ -504,9 +550,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/admin/login") {
       const body = await readBody(req);
-      sendJson(res, body.password === ADMIN_PASSWORD ? 200 : 401, {
-        ok: body.password === ADMIN_PASSWORD,
-      });
+      if (body.password !== ADMIN_PASSWORD) return sendJson(res, 401, { ok: false, message: "Incorrect password." });
+      const properties = await readProperties();
+      sendJson(res, 200, { ok: true, properties, revision: revisionOf(properties) });
       return;
     }
 
@@ -518,12 +564,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      if (!Array.isArray(body.properties) || !body.properties.length) {
-        sendJson(res, 400, { ok: false, message: "Cannot save an empty catalogue." });
-        return;
-      }
-      const properties = await writeProperties(body.properties);
-      sendJson(res, 200, { ok: true, properties });
+      await withCatalogueLock(() => saveCatalogue(body, res));
       return;
     }
 
@@ -536,7 +577,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const sales = sanitizeSales(body.sales || {});
-      await writeSales(sales);
+      await withCatalogueLock(() => writeSales(sales));
       sendJson(res, 200, { ok: true, sales });
       return;
     }
@@ -572,7 +613,7 @@ const server = http.createServer(async (req, res) => {
 
     await serveStatic(req, res);
   } catch (error) {
-    sendJson(res, 500, { ok: false, message: error.message });
+    sendJson(res, error.status || 500, { ok: false, message: error.status ? error.message : "Server error. Please try again." });
   }
 });
 
